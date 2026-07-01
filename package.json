@@ -1,0 +1,16 @@
+{
+  "name": "student-management-system",
+  "version": "1.0.0",
+  "description": "Root project to manage all university student management services and the frontend",
+  "scripts": {
+    "install:all": "npm install && npm install --prefix frontend && npm install --prefix services/auth-service && npm install --prefix services/student-service && npm install --prefix services/course-service && npm install --prefix services/enrollment-service && npm install --prefix services/billing-service && npm install --prefix services/notification-service",
+    "db:init": "node db-init.js",
+    "dev:all": "concurrently \"npm run dev --prefix frontend\" \"npm start --prefix services/auth-service\" \"npm start --prefix services/student-service\" \"npm start --prefix services/course-service\" \"npm start --prefix services/enrollment-service\" \"npm start --prefix services/billing-service\" \"npm start --prefix services/notification-service\""
+  },
+  "dependencies": {
+    "pg": "^8.11.3"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
