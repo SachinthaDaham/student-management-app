@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import axios from 'axios';
 import { UserPlus, Award, Trash2, X, AlertCircle } from 'lucide-react';
 
@@ -7,6 +8,7 @@ interface EnrollmentsProps {
 }
 
 export default function Enrollments({ user }: EnrollmentsProps) {
+  const { showToast } = useOutletContext<any>();
   const [enrollments, setEnrollments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -41,6 +43,7 @@ export default function Enrollments({ user }: EnrollmentsProps) {
     setLoading(true);
     try {
       await axios.put(`/api/enrollments/${selectedEnrollment.id}/grade`, { grade });
+      showToast('Grade updated successfully!', 'success');
       setIsGradingOpen(false);
       setSelectedEnrollment(null);
       setGrade('');
@@ -58,6 +61,7 @@ export default function Enrollments({ user }: EnrollmentsProps) {
 
     try {
       await axios.delete(`/api/enrollments/${id}`);
+      showToast('Course module dropped successfully.', 'success');
       fetchEnrollments();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to drop course');

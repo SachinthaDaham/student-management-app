@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import axios from 'axios';
 import { BookOpen, Plus, Edit2, Trash2, X, GraduationCap, AlertCircle, CheckCircle } from 'lucide-react';
 
@@ -7,12 +8,15 @@ interface CoursesProps {
 }
 
 export default function Courses({ user }: CoursesProps) {
+  const { showToast } = useOutletContext<any>();
   const [courses, setCourses] = useState<any[]>([]);
   const [lecturers, setLecturers] = useState<any[]>([]);
   const [myEnrollments, setMyEnrollments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [creditsFilter, setCreditsFilter] = useState('all');
 
   // Modals state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -66,7 +70,7 @@ export default function Courses({ user }: CoursesProps) {
     setSuccessMsg('');
     try {
       await axios.post('/api/enrollments', { course_id: courseId });
-      setSuccessMsg('Enrolled successfully! Billing generated and notifications sent.');
+      showToast('Enrolled successfully! Tuition statement generated.', 'success');
       fetchData();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to enroll in course');
@@ -92,9 +96,11 @@ export default function Courses({ user }: CoursesProps) {
       if (selectedCourse) {
         // Edit course
         await axios.put(`/api/courses/${selectedCourse.id}`, coursePayload);
+        showToast('Course updated successfully!', 'success');
       } else {
         // Create course
         await axios.post('/api/courses', coursePayload);
+        showToast('Course created successfully!', 'success');
       }
 
       setIsModalOpen(false);
@@ -114,6 +120,7 @@ export default function Courses({ user }: CoursesProps) {
 
     try {
       await axios.delete(`/api/courses/${id}`);
+      showToast('Course deleted successfully!', 'success');
       fetchData();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to delete course');
@@ -147,6 +154,15 @@ export default function Courses({ user }: CoursesProps) {
   const isCompleted = (courseId: number) => {
     return myEnrollments.some(e => e.course_id === courseId && e.status === 'completed');
   };
+
+  const filteredCourses = courses.filter(c => {
+    const matchesSearch = c.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.description && c.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      (c.lecturer_name && c.lecturer_name.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesCredits = creditsFilter === 'all' || c.credits.toString() === creditsFilter;
+    return matchesSearch && matchesCredits;
+  });
 
   const canManage = ['admin', 'lecturer'].includes(user.role);
   const isAdmin = user.role === 'admin';
@@ -216,12 +232,55 @@ export default function Courses({ user }: CoursesProps) {
         </div>
       )}
 
+      {/* Search & Filter Panel */}
+      <div className="glass-panel" style={{ padding: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '260px' }}>
+          <input 
+            type="text" 
+            placeholder="Search by code, title, description, or lecturer..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              width: '100%',
+              background: 'rgba(15, 23, 42, 0.6)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '8px',
+              padding: '0.6rem 1rem',
+              color: 'white',
+              outline: 'none',
+              fontSize: '0.95rem'
+            }}
+          />
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Credits:</span>
+          <select 
+            value={creditsFilter}
+            onChange={(e) => setCreditsFilter(e.target.value)}
+            style={{
+              background: 'rgba(15, 23, 42, 0.6)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '8px',
+              padding: '0.6rem 1rem',
+              color: 'white',
+              outline: 'none',
+              fontSize: '0.95rem',
+              cursor: 'pointer'
+            }}
+          >
+            <option value="all" style={{ background: '#0f172a' }}>All Credits</option>
+            <option value="3" style={{ background: '#0f172a' }}>3 Credits</option>
+            <option value="4" style={{ background: '#0f172a' }}>4 Credits</option>
+          </select>
+        </div>
+      </div>
+
       {/* Courses List */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1.5rem' }}>
         {loading && courses.length === 0 ? (
           <p>Loading catalog modules...</p>
         ) : (
-          courses.map((course) => {
+          filteredCourses.map((course) => {
             const enrolled = isEnrolled(course.id);
             const completed = isCompleted(course.id);
 
@@ -297,6 +356,11 @@ export default function Courses({ user }: CoursesProps) {
               </div>
             );
           })
+        )}
+        {filteredCourses.length === 0 && !loading && (
+          <div style={{ gridColumn: '1 / -1', textAlign: 'center', color: 'var(--text-secondary)', padding: '2rem' }}>
+            No course modules found matching the criteria.
+          </div>
         )}
       </div>
 

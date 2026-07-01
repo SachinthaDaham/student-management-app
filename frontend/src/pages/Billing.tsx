@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import axios from 'axios';
 import { CreditCard, DollarSign, Calendar, CheckCircle2, AlertCircle } from 'lucide-react';
 
@@ -7,10 +8,13 @@ interface BillingProps {
 }
 
 export default function Billing({ user }: BillingProps) {
+  const { showToast } = useOutletContext<any>();
   const [bills, setBills] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   const fetchBills = async () => {
     setLoading(true);
@@ -35,7 +39,7 @@ export default function Billing({ user }: BillingProps) {
     setSuccess('');
     try {
       await axios.post(`/api/billing/${id}/pay`);
-      setSuccess('Invoice paid successfully! Confirmation notification sent.');
+      showToast('Payment successful! Invoice cleared.', 'success');
       fetchBills();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Payment failed.');
@@ -50,6 +54,13 @@ export default function Billing({ user }: BillingProps) {
   const getStatusColor = (status: string) => {
     return status === 'paid' ? '#10b981' : '#f59e0b';
   };
+
+  const filteredBills = bills.filter(b => {
+    const matchesSearch = b.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (b.student_name && b.student_name.toLowerCase().includes(searchQuery.toLowerCase()));
+    const matchesStatus = statusFilter === 'all' || b.status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   const isAdmin = user.role === 'admin';
 
@@ -127,6 +138,75 @@ export default function Billing({ user }: BillingProps) {
         </div>
       </div>
 
+      {/* Search & Filter Panel */}
+      <div className="glass-panel" style={{ padding: '1rem', marginBottom: '1.5rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1, minWidth: '260px' }}>
+          <input 
+            type="text" 
+            placeholder="Search invoices by description or student name..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{
+              width: '100%',
+              background: 'rgba(15, 23, 42, 0.6)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '8px',
+              padding: '0.6rem 1rem',
+              color: 'white',
+              outline: 'none',
+              fontSize: '0.95rem'
+            }}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <button 
+            onClick={() => setStatusFilter('all')}
+            style={{
+              background: statusFilter === 'all' ? 'var(--primary-color)' : 'rgba(255,255,255,0.05)',
+              border: '1px solid var(--border-color)',
+              color: 'white',
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 500,
+              fontSize: '0.875rem'
+            }}
+          >
+            All
+          </button>
+          <button 
+            onClick={() => setStatusFilter('paid')}
+            style={{
+              background: statusFilter === 'paid' ? '#10b981' : 'rgba(255,255,255,0.05)',
+              border: '1px solid var(--border-color)',
+              color: 'white',
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 500,
+              fontSize: '0.875rem'
+            }}
+          >
+            Paid
+          </button>
+          <button 
+            onClick={() => setStatusFilter('unpaid')}
+            style={{
+              background: statusFilter === 'unpaid' ? '#f59e0b' : 'rgba(255,255,255,0.05)',
+              border: '1px solid var(--border-color)',
+              color: 'white',
+              padding: '0.5rem 1rem',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontWeight: 500,
+              fontSize: '0.875rem'
+            }}
+          >
+            Unpaid
+          </button>
+        </div>
+      </div>
+
       {/* Invoices List */}
       <div className="glass-panel" style={{ overflowX: 'auto' }}>
         {loading && bills.length === 0 ? (
@@ -146,7 +226,7 @@ export default function Billing({ user }: BillingProps) {
               </tr>
             </thead>
             <tbody>
-              {bills.map((bill) => (
+              {filteredBills.map((bill) => (
                 <tr key={bill.id}>
                   <td>#{bill.id}</td>
                   {isAdmin && (
@@ -209,10 +289,10 @@ export default function Billing({ user }: BillingProps) {
                   </td>
                 </tr>
               ))}
-              {bills.length === 0 && (
+              {filteredBills.length === 0 && (
                 <tr>
                   <td colSpan={isAdmin ? 8 : 7} style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>
-                    No invoice statements found.
+                    No invoice statements found matching the filter.
                   </td>
                 </tr>
               )}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import axios from 'axios';
 import { Bell, Check, Eye, AlertCircle } from 'lucide-react';
 
@@ -7,6 +8,7 @@ interface NotificationsProps {
 }
 
 export default function Notifications({ user }: NotificationsProps) {
+  const { showToast } = useOutletContext<any>();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -32,6 +34,7 @@ export default function Notifications({ user }: NotificationsProps) {
   const handleMarkAsRead = async (id: number) => {
     try {
       await axios.put(`/api/notifications/${id}/read`);
+      showToast('Notification marked as read.', 'success');
       fetchNotifications();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to update notification');
@@ -41,6 +44,7 @@ export default function Notifications({ user }: NotificationsProps) {
   const handleMarkAllRead = async () => {
     try {
       await axios.put('/api/notifications/read-all');
+      showToast('All notifications marked as read.', 'success');
       fetchNotifications();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to update notifications');

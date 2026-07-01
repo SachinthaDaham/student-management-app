@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import axios from 'axios';
 import { Search, Plus, Edit2, Trash2, X, AlertCircle } from 'lucide-react';
 
@@ -7,6 +8,7 @@ interface StudentsProps {
 }
 
 export default function Students({ user }: StudentsProps) {
+  const { showToast } = useOutletContext<any>();
   const [students, setStudents] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -74,6 +76,7 @@ export default function Students({ user }: StudentsProps) {
 
       setIsAddModalOpen(false);
       setFormData({ username: '', password: '', email: '', name: '', major: '' });
+      showToast('Student profile and user account created successfully!', 'success');
       fetchStudents();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create student account');
@@ -101,6 +104,7 @@ export default function Students({ user }: StudentsProps) {
       setIsEditModalOpen(false);
       setSelectedStudent(null);
       setFormData({ username: '', password: '', email: '', name: '', major: '' });
+      showToast('Student profile updated successfully!', 'success');
       fetchStudents();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to update student profile');
@@ -115,6 +119,7 @@ export default function Students({ user }: StudentsProps) {
 
     try {
       await axios.delete(`/api/students/${id}`);
+      showToast('Student profile deleted successfully!', 'success');
       fetchStudents();
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to delete student');
