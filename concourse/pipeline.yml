@@ -1,0 +1,39 @@
+jobs:
+  - name: test-and-build
+    plan:
+      - get: repo
+        trigger: true
+      - task: run-tests
+        config:
+          platform: linux
+          image_resource:
+            type: docker-image
+            source: { repository: node, tag: 18-alpine }
+          inputs:
+            - name: repo
+          run:
+            path: sh
+            args:
+              - -exc
+              - |
+                cd repo
+                echo "Running lint and tests here"
+                # npm ci
+                # npm test
+      - put: ecr-image
+        params:
+          build: repo
+
+resources:
+  - name: repo
+    type: git
+    source:
+      uri: https://github.com/your-repo/student-management-app.git
+      branch: main
+
+  - name: ecr-image
+    type: docker-image
+    source:
+      repository: <YOUR_AWS_ACCOUNT_ID>.dkr.ecr.<YOUR_AWS_REGION>.amazonaws.com/student-app
+      # Authentication to ECR usually handled via AWS credentials on the Concourse workers
+      # or by passing an ECR token
