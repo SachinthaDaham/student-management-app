@@ -83,3 +83,59 @@ jobs:
                 ./crane push image/image.tar $ECR_REGISTRY/$REPO_NAME:$TAG
                 ./crane push image/image.tar $ECR_REGISTRY/$REPO_NAME:latest
                 echo "=== Successfully pushed to ECR ==="
+
+  - name: build-and-push-reporter
+    plan:
+      - get: repo
+        trigger: true
+        version: every
+
+      - task: build-reporter-image
+        privileged: true
+        config:
+          platform: linux
+          image_resource:
+            type: registry-image
+            source: { repository: concourse/oci-build-task }
+          inputs:
+            - name: repo
+          outputs:
+            - name: reporter-image
+          params:
+            CONTEXT: repo/selenium-reporter
+            DOCKERFILE: repo/selenium-reporter/Dockerfile
+          run:
+            path: build
+
+      - task: push-reporter-to-ecr
+        config:
+          platform: linux
+          image_resource:
+            type: registry-image
+            source: { repository: amazon/aws-cli }
+          inputs:
+            - name: reporter-image
+            - name: repo
+          params:
+            AWS_ACCESS_KEY_ID: ((aws_access_key_id))
+            AWS_SECRET_ACCESS_KEY: ((aws_secret_access_key))
+            AWS_DEFAULT_REGION: eu-north-1
+            ECR_REGISTRY: 355878729662.dkr.ecr.eu-north-1.amazonaws.com
+            REPO_NAME: student-management-app
+          run:
+            path: sh
+            args:
+              - -exc
+              - |
+                yum install -y tar gzip
+                curl -sL https://github.com/google/go-containerregistry/releases/download/v0.19.1/go-containerregistry_Linux_x86_64.tar.gz | tar -xz crane
+                chmod +x crane
+                
+                ECR_TOKEN=$(aws ecr get-login-password --region $AWS_DEFAULT_REGION)
+                ./crane auth login $ECR_REGISTRY -u AWS -p "$ECR_TOKEN"
+                
+                TAG=$(cat repo/.git/ref | cut -c1-7)
+                
+                ./crane push reporter-image/image.tar $ECR_REGISTRY/$REPO_NAME:reporter-$TAG
+                ./crane push reporter-image/image.tar $ECR_REGISTRY/$REPO_NAME:reporter
+                echo "=== Successfully pushed reporter to ECR ==="
