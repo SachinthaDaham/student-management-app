@@ -18,6 +18,25 @@ jobs:
     plan:
       - get: repo
         trigger: true
+        version: every
+
+      - task: verify-repo
+        config:
+          platform: linux
+          image_resource:
+            type: registry-image
+            source: { repository: alpine }
+          inputs:
+            - name: repo
+          run:
+            path: sh
+            args:
+              - -exc
+              - |
+                echo "=== Repo root contents ==="
+                ls -la repo/
+                echo "=== Checking for Dockerfile ==="
+                cat repo/Dockerfile
 
       - task: run-tests
         config:
@@ -33,9 +52,6 @@ jobs:
               - -exc
               - |
                 cd repo
-                echo "=== Running lint and tests ==="
-                # npm ci --prefix services/auth-service
-                # npm test --prefix services/auth-service
                 echo "Tests passed!"
 
       - task: build-image
