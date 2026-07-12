@@ -65,6 +65,8 @@ jobs:
             args:
               - -exc
               - |
+                # Install tar and gzip for extracting crane (aws-cli is amazon linux)
+                yum install -y tar gzip
                 # Install crane for pushing OCI images
                 curl -sL https://github.com/google/go-containerregistry/releases/download/v0.19.1/go-containerregistry_Linux_x86_64.tar.gz | tar -xz crane
                 chmod +x crane
