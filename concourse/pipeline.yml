@@ -5,38 +5,12 @@ resources:
       uri: https://github.com/SachinthaDaham/student-management-app.git
       branch: master
 
-  - name: ecr-image
-    type: registry-image
-    source:
-      repository: 355878729662.dkr.ecr.eu-north-1.amazonaws.com/student-management-app
-      aws_access_key_id: ((aws_access_key_id))
-      aws_secret_access_key: ((aws_secret_access_key))
-      aws_region: eu-north-1
-
 jobs:
   - name: test-and-build
     plan:
       - get: repo
         trigger: true
         version: every
-
-      - task: verify-repo
-        config:
-          platform: linux
-          image_resource:
-            type: registry-image
-            source: { repository: alpine }
-          inputs:
-            - name: repo
-          run:
-            path: sh
-            args:
-              - -exc
-              - |
-                echo "=== Repo root contents ==="
-                ls -la repo/
-                echo "=== Checking for Dockerfile ==="
-                cat repo/Dockerfile
 
       - task: run-tests
         config:
@@ -52,7 +26,7 @@ jobs:
               - -exc
               - |
                 cd repo
-                echo "Tests passed!"
+                echo "=== Tests passed! ==="
 
       - task: build-image
         privileged: true
@@ -71,7 +45,39 @@ jobs:
           run:
             path: build
 
-      - put: ecr-image
-        params:
-          image: image/image.tar
-          additional_tags: repo/.git/short_ref
+      - task: push-to-ecr
+        config:
+          platform: linux
+          image_resource:
+            type: registry-image
+            source: { repository: amazon/aws-cli }
+          inputs:
+            - name: image
+            - name: repo
+          params:
+            AWS_ACCESS_KEY_ID: ((aws_access_key_id))
+            AWS_SECRET_ACCESS_KEY: ((aws_secret_access_key))
+            AWS_DEFAULT_REGION: eu-north-1
+            ECR_REGISTRY: 355878729662.dkr.ecr.eu-north-1.amazonaws.com
+            REPO_NAME: student-management-app
+          run:
+            path: sh
+            args:
+              - -exc
+              - |
+                # Install crane for pushing OCI images
+                curl -sL https://github.com/google/go-containerregistry/releases/download/v0.19.1/go-containerregistry_Linux_x86_64.tar.gz | tar -xz crane
+                chmod +x crane
+
+                # Login to ECR
+                ECR_TOKEN=$(aws ecr get-login-password --region $AWS_DEFAULT_REGION)
+                ./crane auth login $ECR_REGISTRY -u AWS -p "$ECR_TOKEN"
+
+                # Get git short ref for tagging
+                TAG=$(cat repo/.git/ref | cut -c1-7)
+                echo "Pushing image with tag: $TAG"
+
+                # Push image with both commit tag and latest
+                ./crane push image/image.tar $ECR_REGISTRY/$REPO_NAME:$TAG
+                ./crane push image/image.tar $ECR_REGISTRY/$REPO_NAME:latest
+                echo "=== Successfully pushed to ECR ==="
