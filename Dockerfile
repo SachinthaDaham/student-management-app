@@ -11,11 +11,10 @@ COPY services/ ./services/
 COPY frontend/ ./frontend/
 COPY db-init.js ./
 
-# Default to auth-service entrypoint
-WORKDIR /app/services/auth-service
-COPY services/auth-service/package.json ./
-RUN npm install --omit=dev
+# Install dependencies for all services
+RUN for dir in services/*; do if [ -d "$dir" ] && [ -f "$dir/package.json" ]; then cd "$dir" && npm install --omit=dev && cd ../..; fi; done
 
-EXPOSE 3001
+EXPOSE 3001 3002 3003 3004 3005 3006
 
+# Start script will be overridden by Kubernetes
 CMD ["node", "src/index.js"]
